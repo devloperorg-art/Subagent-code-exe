@@ -55,7 +55,7 @@ impl LeadAiService {
             return Err(LeadAiError::EmptyMessage);
         }
 
-        let session_exists = self.database.sessions_for_message_check(session_id)?;
+        let session_exists = self.database.session_exists(session_id)?;
         if !session_exists {
             return Err(LeadAiError::UnknownSession);
         }
