@@ -37,7 +37,6 @@ fn App() -> Element {
     let mut page = use_signal(|| Page::Home);
     let mut prompt = use_signal(String::new);
     let mut notice = use_signal(String::new);
-    let mut active_tab = use_signal(|| "Chat".to_string());
 
     let current_page = page();
     let current_notice = notice();
