@@ -22,6 +22,8 @@ pub trait CredentialStore: Send + Sync {
 pub enum CredentialError {
     #[error("credential reference is invalid")]
     InvalidReference,
+    #[error("API key cannot be empty")]
+    EmptySecret,
     #[error("operating-system credential store operation failed")]
     StoreFailure,
     #[error("credential was not found in the operating-system credential store")]
