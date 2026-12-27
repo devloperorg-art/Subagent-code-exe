@@ -1,26 +1,60 @@
-name: Rust CI
+name: Rust CI and Windows Artifact
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  check:
+  build-windows:
+    name: Validate and build Windows x64
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Format
+
+      - name: Format source
         run: cargo fmt --all
-      - name: Check
+
+      - name: Verify formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check workspace
         run: cargo check --workspace
+
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
       - name: Tests
         run: cargo test --workspace
-      - name: Release build
+
+      - name: Build Windows release executable
         run: cargo build --release -p subagent-desktop
+
+      - name: Verify executable exists
+        shell: pwsh
+        run: |
+          $exe = "target/release/subagent-desktop.exe"
+          if (!(Test-Path $exe)) {
+            Write-Error "Expected executable was not produced: $exe"
+            exit 1
+          }
+          Get-Item $exe | Format-List FullName, Length, LastWriteTime
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubAgentCode-Windows-x64
+          path: target/release/subagent-desktop.exe
+          if-no-files-found: error
+          retention-days: 14
