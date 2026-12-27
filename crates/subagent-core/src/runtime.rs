@@ -48,7 +48,7 @@ impl AppRuntime {
         api_key: &str,
     ) -> Result<(), RuntimeError> {
         if api_key.trim().is_empty() {
-            return Err(RuntimeError::Credential(CredentialError::InvalidReference));
+            return Err(RuntimeError::Credential(CredentialError::EmptySecret));
         }
         self.credentials.set_secret(&provider.credential_ref, api_key)?;
         if let Err(error) = self.database.save_provider(provider) {
