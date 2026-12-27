@@ -214,9 +214,9 @@ impl ProviderClient {
             .send().await?;
         let value = checked_json(response, secret).await?;
         let text = value.get("content").and_then(Value::as_array)
-            .and_then(|items| items.iter().filter_map(|item| item.get("text").and_then(Value::as_str))
-                .reduce(|left, right| if right.is_empty() { left } else { right }))
-            .map(str::to_owned).ok_or(ProviderCallError::EmptyResponse)?;
+            .map(|items| items.iter().filter_map(|item| item.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>().join(""))
+            .filter(|text| !text.is_empty()).ok_or(ProviderCallError::EmptyResponse)?;
         let usage = value.get("usage");
         Ok(ChatResponse {
             provider_id: provider.id.clone(),
