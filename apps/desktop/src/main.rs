@@ -188,9 +188,9 @@ fn App() -> Element {
                     if current_page == Page::Home {
                         div { class: "bottom-status",
                             div { class: "status-left" }
-                            span { class: "status-item" "● Local" }
-                            span { class: "status-item" "No project" }
-                            span { class: "status-item" "Lead AI unavailable" }
+                            span { class: "status-item", "● Local" }
+                            span { class: "status-item", "No project" }
+                            span { class: "status-item", "Lead AI unavailable" }
                         }
                     }
                 }
@@ -198,18 +198,18 @@ fn App() -> Element {
                     aside { class: "right-rail",
                         div { class: "rail-header", "SESSION" }
                         div { class: "rail-section",
-                            div { class: "rail-title" "Session details" }
-                            div { class: "rail-empty" "Start a session to see context, activity and changes." }
+                            div { class: "rail-title", "Session details" }
+                            div { class: "rail-empty", "Start a session to see context, activity and changes." }
                         }
                         div { class: "rail-divider" }
                         div { class: "rail-section",
-                            div { class: "rail-title" "Agents" }
-                            div { class: "rail-empty" "No active agents" }
+                            div { class: "rail-title", "Agents" }
+                            div { class: "rail-empty", "No active agents" }
                         }
                         div { class: "rail-divider" }
                         div { class: "rail-section",
-                            div { class: "rail-title" "Project changes" }
-                            div { class: "rail-empty" "No files changed" }
+                            div { class: "rail-title", "Project changes" }
+                            div { class: "rail-empty", "No files changed" }
                         }
                         div { class: "rail-footer",
                             span { class: "status-dot" }
