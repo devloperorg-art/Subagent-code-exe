@@ -253,7 +253,7 @@ impl ProviderClient {
         }
 
         let response = self.http.post(url)
-            .query(&[("key", secret)])
+            .header("x-goog-api-key", secret)
             .json(&body)
             .send().await?;
         let value = checked_json(response, secret).await?;
