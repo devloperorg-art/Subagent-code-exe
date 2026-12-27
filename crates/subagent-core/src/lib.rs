@@ -10,6 +10,7 @@ pub mod task;
 pub mod storage;
 pub mod lead_ai;
 pub mod runtime;
+pub mod scheduler;
 
 pub use agent::{AgentFactory, AgentId, AgentRole, AgentSpec, AgentStatus};
 pub use bus::{AgentEvent, AgentMessage, MessageBus};
@@ -22,3 +23,5 @@ pub use provider_runtime::{ChatMessage, ChatRequest, ChatResponse, ChatRole, Cre
 pub use storage::{AppDatabase, ProjectRecord, SessionRecord, StorageError, StoredChatMessage};
 pub use lead_ai::{LeadAiError, LeadAiService};
 pub use runtime::{AppRuntime, RuntimeError};
+
+pub use scheduler::{SchedulerError, TaskScheduler};
