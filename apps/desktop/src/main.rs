@@ -60,6 +60,8 @@ fn App() -> Element {
     let mut active_provider = use_signal(String::new);
     let mut active_model = use_signal(String::new);
     let mut current_session = use_signal(String::new);
+    let provider_runtime = runtime.clone();
+    let chat_runtime = runtime.clone();
 
     let current_page = page();
     let current_notice = notice();
@@ -159,7 +161,7 @@ fn App() -> Element {
                                             class: "send-button",
                                             disabled: prompt().trim().is_empty(),
                                             onclick: move |_| {
-                                                let runtime = runtime.clone();
+                                                let runtime = chat_runtime.clone();
                                                 let provider_id = active_provider();
                                                 let model_id = active_model();
                                                 let text = prompt();
@@ -290,7 +292,7 @@ fn App() -> Element {
                                                 cost_output_per_million: None,
                                                 enabled: true,
                                             };
-                                            match &runtime {
+                                            match &provider_runtime {
                                                 Ok(runtime) => {
                                                     let result = runtime.add_provider(&provider, &api_key())
                                                         .and_then(|_| runtime.add_model(&model));
