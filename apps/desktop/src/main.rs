@@ -1,4 +1,13 @@
 use dioxus::prelude::*;
+use std::{path::PathBuf, sync::Arc};
+use subagent_core::{AppRuntime, ModelInfo, ProjectRecord, ProviderConfig, ProviderKind, SessionRecord};
+
+fn app_data_dir() -> PathBuf {
+    std::env::var_os("APPDATA").map(PathBuf::from)
+        .or_else(|| std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join("AppData").join("Roaming")))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+        .join("SubAgentCode")
+}
 
 fn main() {
     tracing_subscriber::fmt()
@@ -37,6 +46,20 @@ fn App() -> Element {
     let mut page = use_signal(|| Page::Home);
     let mut prompt = use_signal(String::new);
     let mut notice = use_signal(String::new);
+    let runtime = use_hook(|| {
+        let directory = app_data_dir();
+        std::fs::create_dir_all(&directory).map_err(|error| error.to_string())
+            .and_then(|_| AppRuntime::open(directory.join("subagent.sqlite3"))
+                .map(Arc::new).map_err(|error| error.to_string()))
+    });
+    let mut provider_kind = use_signal(|| "openai".to_string());
+    let mut provider_name = use_signal(|| "OpenAI".to_string());
+    let mut endpoint = use_signal(|| "https://api.openai.com/v1".to_string());
+    let mut api_key = use_signal(String::new);
+    let mut model_name = use_signal(|| "gpt-4.1-mini".to_string());
+    let mut active_provider = use_signal(String::new);
+    let mut active_model = use_signal(String::new);
+    let mut current_session = use_signal(String::new);
 
     let current_page = page();
     let current_notice = notice();
@@ -136,7 +159,47 @@ fn App() -> Element {
                                             class: "send-button",
                                             disabled: prompt().trim().is_empty(),
                                             onclick: move |_| {
-                                                notice.set("Message not sent: no Lead AI provider is configured yet. Open Providers & models to connect one.".to_string());
+                                                let runtime = runtime.clone();
+                                                let provider_id = active_provider();
+                                                let model_id = active_model();
+                                                let text = prompt();
+                                                let existing_session = current_session();
+                                                let mut notice = notice;
+                                                let mut prompt = prompt;
+                                                let mut current_session = current_session;
+                                                spawn(async move {
+                                                    if provider_id.is_empty() || model_id.is_empty() {
+                                                        notice.set("Choose and save a Lead AI provider in Providers & models first.".to_string());
+                                                        return;
+                                                    }
+                                                    let result = async {
+                                                        let runtime = runtime.map_err(|error| error)?;
+                                                        let session_id = if existing_session.is_empty() {
+                                                            let workspace = app_data_dir().join("Workspace");
+                                                            std::fs::create_dir_all(&workspace).map_err(|error| error.to_string())?;
+                                                            let project = ProjectRecord::new("Default Workspace", workspace.to_string_lossy());
+                                                            runtime.create_project(&project).map_err(|error| error.to_string())?;
+                                                            let session = SessionRecord::new(&project.id, "Lead AI session");
+                                                            runtime.create_session(&session).map_err(|error| error.to_string())?;
+                                                            session.id
+                                                        } else {
+                                                            existing_session
+                                                        };
+                                                        let response = runtime.send_message(
+                                                            &session_id, &provider_id, &model_id, &text,
+                                                            Some("You are the Lead AI for SubAgent Code. Help the user plan and implement software accurately. Do not claim to have changed files or run tools unless the application provides those tools and reports their results.")
+                                                        ).await.map_err(|error| error.to_string())?;
+                                                        Ok::<_, String>((session_id, response.text))
+                                                    }.await;
+                                                    match result {
+                                                        Ok((session_id, response)) => {
+                                                            current_session.set(session_id);
+                                                            notice.set(response);
+                                                            prompt.set(String::new());
+                                                        }
+                                                        Err(error) => notice.set(format!("Lead AI request failed: {error}")),
+                                                    }
+                                                });
                                             },
                                             "↑"
                                         }
@@ -154,17 +217,107 @@ fn App() -> Element {
                             EmptyState { glyph: "◇", title: "No agents running", detail: "Agents are created from a project task after a Lead AI provider is configured." }
                         },
                         Page::Providers => rsx! {
-                            PageHeader { title: "Providers & models", subtitle: "Connect model providers and choose the Lead AI for your projects." }
+                            PageHeader { title: "Providers & models", subtitle: "Save API credentials in the Windows credential vault and select a Lead AI model." }
                             div { class: "content-card",
                                 div { class: "card-heading",
                                     div { class: "provider-icon", "◈" }
-                                    div { class: "card-heading-copy", strong { "AI providers" } small { "API credentials are not configured on this device." } }
-                                    span { class: "tag-muted", "Not connected" }
+                                    div { class: "card-heading-copy",
+                                        strong { "Connect an AI provider" }
+                                        small { "Secrets are stored in Windows Credential Manager; only references are saved in SQLite." }
+                                    }
+                                    span { class: "tag-muted", "Secure storage" }
                                 }
-                                div { class: "provider-row", strong { "OpenAI" } span { "OpenAI-compatible API" } button { class: "secondary-button", onclick: move |_| notice.set("Provider credential storage and connection testing are not implemented in this build.".to_string()), "Configure" } }
-                                div { class: "provider-row", strong { "Google Gemini" } span { "Gemini API" } button { class: "secondary-button", onclick: move |_| notice.set("Provider credential storage and connection testing are not implemented in this build.".to_string()), "Configure" } }
-                                div { class: "provider-row", strong { "Anthropic Claude" } span { "Messages API" } button { class: "secondary-button", onclick: move |_| notice.set("Provider credential storage and connection testing are not implemented in this build.".to_string()), "Configure" } }
-                                div { class: "provider-row", strong { "OpenRouter" } span { "Multi-provider routing" } button { class: "secondary-button", onclick: move |_| notice.set("Provider credential storage and connection testing are not implemented in this build.".to_string()), "Configure" } }
+                                div { class: "provider-form",
+                                    label { "Provider" }
+                                    select {
+                                        value: "{provider_kind}",
+                                        onchange: move |event| {
+                                            let value = event.value();
+                                            provider_kind.set(value.clone());
+                                            let (name, url, model) = match value.as_str() {
+                                                "gemini" => ("Google Gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-2.5-flash"),
+                                                "anthropic" => ("Anthropic Claude", "https://api.anthropic.com/v1", "claude-sonnet-4-20250514"),
+                                                "openrouter" => ("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4.1-mini"),
+                                                _ => ("OpenAI", "https://api.openai.com/v1", "gpt-4.1-mini"),
+                                            };
+                                            provider_name.set(name.to_string());
+                                            endpoint.set(url.to_string());
+                                            model_name.set(model.to_string());
+                                        },
+                                        option { value: "openai", "OpenAI" }
+                                        option { value: "gemini", "Google Gemini" }
+                                        option { value: "anthropic", "Anthropic Claude" }
+                                        option { value: "openrouter", "OpenRouter" }
+                                        option { value: "compatible", "OpenAI-compatible endpoint" }
+                                    }
+                                    label { "Display name" }
+                                    input { value: "{provider_name}", oninput: move |event| provider_name.set(event.value()) }
+                                    label { "API base URL" }
+                                    input { value: "{endpoint}", oninput: move |event| endpoint.set(event.value()) }
+                                    label { "Model ID" }
+                                    input { value: "{model_name}", oninput: move |event| model_name.set(event.value()) }
+                                    label { "API key" }
+                                    input { r#type: "password", value: "{api_key}", placeholder: "Paste your provider API key", oninput: move |event| api_key.set(event.value()) }
+                                    button {
+                                        class: "save-provider",
+                                        disabled: api_key().trim().is_empty() || model_name().trim().is_empty(),
+                                        onclick: move |_| {
+                                            let kind = match provider_kind().as_str() {
+                                                "gemini" => ProviderKind::Gemini,
+                                                "anthropic" => ProviderKind::Anthropic,
+                                                "openrouter" => ProviderKind::OpenRouter,
+                                                "compatible" => ProviderKind::OpenAiCompatible,
+                                                _ => ProviderKind::OpenAi,
+                                            };
+                                            let id = uuid::Uuid::new_v4().to_string();
+                                            let provider = ProviderConfig {
+                                                id: id.clone(),
+                                                name: provider_name(),
+                                                kind,
+                                                base_url: endpoint(),
+                                                credential_ref: format!("provider:{id}"),
+                                                enabled: true,
+                                            };
+                                            let model = ModelInfo {
+                                                id: model_name(),
+                                                provider_id: id.clone(),
+                                                display_name: model_name(),
+                                                context_window: None,
+                                                supports_tools: false,
+                                                supports_streaming: false,
+                                                input_modalities: vec!["text".to_string()],
+                                                cost_input_per_million: None,
+                                                cost_output_per_million: None,
+                                                enabled: true,
+                                            };
+                                            match &runtime {
+                                                Ok(runtime) => {
+                                                    let result = runtime.add_provider(&provider, &api_key())
+                                                        .and_then(|_| runtime.add_model(&model));
+                                                    match result {
+                                                        Ok(()) => {
+                                                            active_provider.set(id);
+                                                            active_model.set(model.id.clone());
+                                                            api_key.set(String::new());
+                                                            notice.set("Provider and model saved securely. You can now start a Lead AI conversation.".to_string());
+                                                        }
+                                                        Err(error) => notice.set(format!("Could not save provider: {error}")),
+                                                    }
+                                                }
+                                                Err(error) => notice.set(format!("Local database unavailable: {error}")),
+                                            }
+                                        },
+                                        "Save provider and model"
+                                    }
+                                }
+                            }
+                            if !active_provider().is_empty() {
+                                div { class: "content-card",
+                                    div { class: "settings-row",
+                                        div { strong { "Selected Lead AI" } small { "This model will receive new chat messages." } }
+                                        span { class: "tag-muted", "{active_model}" }
+                                    }
+                                }
                             }
                             if !current_notice.is_empty() { div { class: "notice content-notice", "{current_notice}" } }
                         },
@@ -358,6 +511,7 @@ button { cursor: pointer; }
 .empty-glyph { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #3a3b40; border-radius: 11px; color: #c98f78; font-size: 22px; background: #202125; }
 .empty-state h2 { font-size: 14px; font-weight: 600; margin: 15px 0 6px; }
 .empty-state p { max-width: 340px; color: #85878e; font-size: 11px; line-height: 1.6; margin: 0; }
+.provider-form { display: flex; flex-direction: column; gap: 8px; padding: 16px; } .provider-form label { color: #a8aab1; font-size: 10px; margin-top: 4px; } .provider-form input, .provider-form select { width: 100%; min-height: 34px; border: 1px solid #393a40; border-radius: 5px; background: #141519; color: #e7e9ee; padding: 7px 9px; font-size: 11px; outline: none; } .provider-form input:focus, .provider-form select:focus { border-color: #b77c68; } .save-provider { align-self: flex-start; margin-top: 8px; padding: 9px 13px; border: 0; border-radius: 6px; background: #d78262; color: #181514; font-size: 10px; font-weight: 650; } .save-provider:disabled { opacity: .45; cursor: not-allowed; }
 .content-card { margin: 24px 27px; max-width: 760px; border: 1px solid #303136; border-radius: 8px; background: #191a1e; overflow: hidden; }
 .card-heading { padding: 16px; display: flex; align-items: center; gap: 11px; border-bottom: 1px solid #303136; }
 .provider-icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; background: #292a2f; color: #d69a7e; }
