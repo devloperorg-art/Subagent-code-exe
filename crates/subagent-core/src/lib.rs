@@ -2,8 +2,14 @@
 
 pub mod agent;
 pub mod bus;
+pub mod permissions;
+pub mod provider;
+pub mod router;
 pub mod task;
 
 pub use agent::{AgentFactory, AgentId, AgentRole, AgentSpec, AgentStatus};
 pub use bus::{AgentEvent, AgentMessage, MessageBus};
+pub use permissions::{PermissionDecision, PermissionPolicy, ToolPermission, ToolRisk};
+pub use provider::{ModelInfo, ProviderConfig, ProviderKind, ProviderRegistry};
+pub use router::{recommend_model, RoutingPreferences, Workload};
 pub use task::{Task, TaskId, TaskStatus};
