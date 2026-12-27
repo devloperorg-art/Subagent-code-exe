@@ -277,20 +277,25 @@ fn validate_request(provider: &ProviderConfig, request: &ChatRequest) -> Result<
     if !provider.enabled { return Err(ProviderCallError::InvalidConfiguration("provider is disabled")); }
     if request.model.trim().is_empty() { return Err(ProviderCallError::InvalidConfiguration("model id is empty")); }
     if request.messages.is_empty() { return Err(ProviderCallError::InvalidConfiguration("messages are empty")); }
-    let parsed = reqwest::Url::parse(&provider.base_url)
+    validate_endpoint(&provider.base_url)?;
+    Ok(())
+}
+
+fn validate_endpoint(base: &str) -> Result<(), ProviderCallError> {
+    let parsed = reqwest::Url::parse(base)
         .map_err(|_| ProviderCallError::InvalidConfiguration("endpoint is not a valid URL"))?;
-    if !matches!(parsed.scheme(), "https" | "http") || parsed.host_str().is_none() {
-        return Err(ProviderCallError::InvalidConfiguration("endpoint must use HTTP or HTTPS"));
+    let host = parsed.host_str().ok_or(ProviderCallError::InvalidConfiguration("endpoint host is missing"))?;
+    let secure = parsed.scheme() == "https";
+    let loopback_http = parsed.scheme() == "http"
+        && matches!(host, "localhost" | "127.0.0.1" | "::1");
+    if !secure && !loopback_http {
+        return Err(ProviderCallError::InvalidConfiguration("provider endpoints must use HTTPS; HTTP is allowed only for localhost"));
     }
     Ok(())
 }
 
 fn endpoint(base: &str, path: &str) -> Result<String, ProviderCallError> {
-    let parsed = reqwest::Url::parse(base)
-        .map_err(|_| ProviderCallError::InvalidConfiguration("endpoint is not a valid URL"))?;
-    if !matches!(parsed.scheme(), "https" | "http") || parsed.host_str().is_none() {
-        return Err(ProviderCallError::InvalidConfiguration("endpoint must use HTTP or HTTPS"));
-    }
+    validate_endpoint(base)?;
     Ok(format!("{}/{}", base.trim_end_matches('/'), path))
 }
 
