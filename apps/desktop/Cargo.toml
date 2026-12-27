@@ -1,0 +1,10 @@
+[package]
+name = "subagent-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dioxus = { version = "0.6", features = ["desktop"] }
+subagent-core = { path = "../../crates/subagent-core" }
+tracing-subscriber.workspace = true
