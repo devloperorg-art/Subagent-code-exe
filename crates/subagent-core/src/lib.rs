@@ -8,6 +8,7 @@ pub mod provider_runtime;
 pub mod router;
 pub mod task;
 pub mod storage;
+pub mod lead_ai;
 
 pub use agent::{AgentFactory, AgentId, AgentRole, AgentSpec, AgentStatus};
 pub use bus::{AgentEvent, AgentMessage, MessageBus};
@@ -18,3 +19,4 @@ pub use task::{Task, TaskId, TaskStatus};
 
 pub use provider_runtime::{ChatMessage, ChatRequest, ChatResponse, ChatRole, CredentialError, CredentialStore, OsCredentialStore, ProviderCallError, ProviderClient};
 pub use storage::{AppDatabase, ProjectRecord, SessionRecord, StorageError, StoredChatMessage};
+pub use lead_ai::{LeadAiError, LeadAiService};
