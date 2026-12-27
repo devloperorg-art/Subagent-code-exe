@@ -251,6 +251,13 @@ impl AppDatabase {
         }).collect::<Result<Vec<_>, _>>().map_err(StorageError::Sql)
     }
 
+    pub fn session_exists(&self, id: &str) -> Result<bool, StorageError> {
+        let connection = self.connection.lock().map_err(|_| StorageError::Poisoned)?;
+        let exists = connection.query_row("SELECT 1 FROM sessions WHERE id=?1", [id], |_| Ok(()))
+            .optional()?.is_some();
+        Ok(exists)
+    }
+
     pub fn project_exists(&self, id: &str) -> Result<bool, StorageError> {
         let connection = self.connection.lock().map_err(|_| StorageError::Poisoned)?;
         let exists = connection.query_row("SELECT 1 FROM projects WHERE id=?1", [id], |_| Ok(()))
